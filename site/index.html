@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPT-2 Circuit Lab · Reverse-Engineering the IOI Circuit in GPT-2-Small</title>
+  <meta
+    name="description"
+    content="Mechanistic interpretability lab reverse-engineering the Indirect Object Identification (IOI) circuit in GPT-2-Small via activation patching, zero-ablation, negative controls, Q/K/V path patching, and live L5H5/L8H6 activation steering."
+  />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#070b13" />
+  <link rel="canonical" href="https://tejapriyan-gpt2-circuit-lab.vercel.app/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://tejapriyan-gpt2-circuit-lab.vercel.app/" />
+  <meta property="og:site_name" content="GPT-2 Circuit Lab" />
+  <meta property="og:title" content="GPT-2 Circuit Lab · Mechanistic Interpretability &amp; IOI Circuit Analysis" />
+  <meta
+    property="og:description"
+    content="Explore multi-prompt activation patching, Q/K/V path patching (+27.5% V-channel to L8H6, +23.9% Q-channel to L9H9), negative controls, and the interactive Plotly circuit dashboard."
+  />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="GPT-2 Circuit Lab · IOI Mechanistic Interpretability" />
+  <meta
+    name="twitter:description"
+    content="Causal localization, ablation, Q/K/V path patching, and live steering of the L5H5 -> L8H6 -> L9H9 Indirect Object Identification circuit in GPT-2-Small."
+  />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "name": "GPT-2 Circuit Lab",
+          "url": "https://tejapriyan-gpt2-circuit-lab.vercel.app/",
+          "applicationCategory": "EducationalApplication",
+          "operatingSystem": "Web Browser",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+          "description": "Mechanistic interpretability research repository and live Flask + TransformerLens circuit analyzer reverse-engineering the L5H5 -> L8H6 -> L9H9 Indirect Object Identification (IOI) circuit in GPT-2-Small.",
+          "author": { "@type": "Person", "name": "Teja Priyan", "url": "https://github.com/TejaPriyan" }
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What circuit does GPT-2 Circuit Lab reverse-engineer?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "It localizes and causally validates the 3-stage Indirect Object Identification (IOI) circuit in GPT-2-Small: Duplicate Token Detector (L5H5), Subject Inhibition Head (L8H6), and Name Mover Heads (L9H9 and L9H6)."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How can I run the live GPT-2 steering server locally?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Clone TejaPriyan/gpt2-circuit-lab, install requirements.txt (Flask, PyTorch, TransformerLens), and run python app.py to inspect live attention matrices, ablate L5H5/L8H6, and steer output probabilities in real time."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  </script>
+  <style>
+    :root { --bg:#070b13; --card:#0d1524; --line:rgba(0,245,212,.16); --cyan:#00f5d4; --amber:#ff9f1c; --text:#f8f9fa; --mute:#94a3b8; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; line-height:1.6; }
+    a { color:var(--cyan); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    .wrap { max-width:1160px; margin:0 auto; padding:28px 20px 64px; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; border-bottom:1px solid var(--line); padding-bottom:18px; margin-bottom:32px; }
+    .badge { display:inline-block; font-size:12px; font-weight:700; letter-spacing:.06em; padding:4px 10px; border-radius:999px; border:1px solid var(--line); color:var(--cyan); background:rgba(0,245,212,.08); }
+    h1 { font-size:clamp(1.9rem,4vw,3rem); line-height:1.12; margin:14px 0 12px; letter-spacing:-.03em; }
+    .lead { color:var(--mute); max-width:74ch; font-size:1.04rem; }
+    .actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:22px; }
+    .btn { display:inline-flex; align-items:center; gap:8px; padding:11px 18px; border-radius:10px; font-weight:700; font-size:14px; border:1px solid var(--line); background:var(--card); color:var(--text); }
+    .btn.primary { background:var(--cyan); color:#041117; border-color:var(--cyan); }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin:32px 0; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+    .card strong { display:block; font-size:1.35rem; color:var(--cyan); margin-bottom:4px; }
+    .card span { font-size:13px; color:var(--mute); }
+    section { margin-top:42px; }
+    h2 { font-size:1.35rem; margin-bottom:16px; }
+    .fig-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; }
+    figure { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+    figure img { width:100%; height:auto; display:block; background:#0b1120; }
+    figcaption { padding:12px 14px; font-size:13px; color:var(--mute); }
+    figcaption strong { color:var(--text); display:block; margin-bottom:2px; }
+    pre { background:#05080f; border:1px solid var(--line); border-radius:12px; padding:16px; overflow:auto; font-size:13px; color:#d1fae5; }
+    footer { margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--mute); font-size:13px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <span class="badge">MECHANISTIC INTERPRETABILITY · GPT-2-SMALL (117M)</span>
+        <h1>GPT-2 IOI Circuit Lab</h1>
+        <p class="lead">
+          Causal localization, zero-ablation knockouts, Q/K/V path patching, cross-domain generalization, negative controls, and live behavioral steering of the <code>L5H5 → L8H6 → L9H9</code> Indirect Object Identification circuit.
+        </p>
+        <div class="actions">
+          <a class="btn primary" href="/figures/gpt2_ioi_interactive_dashboard.html">Open Interactive Plotly Dashboard</a>
+          <a class="btn" href="https://github.com/TejaPriyan/gpt2-circuit-lab" target="_blank" rel="noopener noreferrer">View Source &amp; Flask Steering App</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section aria-label="Key experimental metrics">
+        <div class="stats">
+          <div class="card"><strong>L5H5 → L8H6 (+27.5%)</strong><span>Duplicate token signal routes into Subject Inhibition via the Value channel.</span></div>
+          <div class="card"><strong>L8H6 → L9H9 (+23.9%)</strong><span>Inhibition suppresses the Name Mover head through its Query channel.</span></div>
+          <div class="card"><strong>32.4% → 63.2%</strong><span>Live steering of L8H6 gain (0.0× to 2.0×) shifts target token confidence.</span></div>
+          <div class="card"><strong>+3.31 → +0.46</strong><span>Logit difference drop under targeted causal circuit knockout ablation.</span></div>
+        </div>
+      </section>
+
+      <section aria-labelledby="figures-heading">
+        <h2 id="figures-heading">Experimental Heatmaps &amp; Causal Validation</h2>
+        <div class="fig-grid">
+          <figure>
+            <img src="/figures/gpt2_ioi_multi_prompt_resid_heatmap.png" alt="Multi-prompt residual stream activation patching heatmap across GPT-2 layers" loading="lazy" />
+            <figcaption><strong>1. Multi-Prompt Residual Stream Patching</strong>Layer-by-position logit recovery across an 8-template IOI prompt distribution.</figcaption>
+          </figure>
+          <figure>
+            <img src="/figures/gpt2_ioi_attention_heads_heatmap.png" alt="GPT-2 attention head localization heatmap highlighting L5H5, L8H6, and L9H9" loading="lazy" />
+            <figcaption><strong>2. Attention Head Localization</strong>Isolates Duplicate Detector L5H5, S-Inhibition L8H6, and Name Mover L9H9.</figcaption>
+          </figure>
+          <figure>
+            <img src="/figures/path_patching_circuit_wiring.png" alt="Query, Key, and Value direct path patching circuit wiring analysis" loading="lazy" />
+            <figcaption><strong>3. Q/K/V Direct Path Patching</strong>Maps exact Value-channel and Query-channel causal pathways between circuit nodes.</figcaption>
+          </figure>
+          <figure>
+            <img src="/figures/gpt2_ioi_head_ablation_analysis.png" alt="Zero-ablation head knockout impact on IOI logit difference" loading="lazy" />
+            <figcaption><strong>4. Zero-Ablation Knockout Analysis</strong>Quantifies necessity of each circuit head on target vs. distractor logit difference.</figcaption>
+          </figure>
+          <figure>
+            <img src="/figures/negative_control_validation.png" alt="Negative control double-dissociation validation results" loading="lazy" />
+            <figcaption><strong>5. Negative Control Double Dissociation</strong>Confirms circuit specificity on non-duplicate baseline prompts.</figcaption>
+          </figure>
+          <figure>
+            <img src="/figures/circuit_generalization_comparison.png" alt="Cross-domain repeated-object generalization comparison" loading="lazy" />
+            <figcaption><strong>6. Cross-Domain Task Generalization</strong>Verifies circuit reuse on non-human repeated-object disambiguation prompts.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section aria-labelledby="local-heading">
+        <h2 id="local-heading">Run the Live Flask + TransformerLens Steering Server</h2>
+        <pre><code>git clone https://github.com/TejaPriyan/gpt2-circuit-lab.git
+cd gpt2-circuit-lab
+pip install -r requirements.txt
+python app.py   # Live analyzer &amp; steering UI at http://127.0.0.1:5000</code></pre>
+      </section>
+    </main>
+
+    <footer>
+      <span>© 2026 Teja Priyan · GPT-2 Circuit Lab</span>
+      <span><a href="/llms.txt">llms.txt</a> · <a href="/sitemap.xml">sitemap.xml</a> · <a href="https://github.com/TejaPriyan/gpt2-circuit-lab" target="_blank" rel="noopener noreferrer">GitHub</a></span>
+    </footer>
+  </div>
+</body>
+</html>

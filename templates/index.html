@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GPT-2 Live Circuit Analyzer | Mechanistic Interpretability Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #070b13;
+      --bg-card: #0d1524;
+      --bg-card-hover: #121c30;
+      --border-color: rgba(0, 245, 212, 0.15);
+      --cyan: #00f5d4;
+      --cyan-glow: rgba(0, 245, 212, 0.35);
+      --amber: #ff9f1c;
+      --amber-glow: rgba(255, 159, 28, 0.35);
+      --magenta: #f72585;
+      --blue: #00bbf9;
+      --purple: #7209b7;
+      --text-main: #f8f9fa;
+      --text-muted: #8d99ae;
+      --font-mono: 'Fira Code', monospace;
+      --font-sans: 'Inter', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      padding: 24px;
+      line-height: 1.5;
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(0, 245, 212, 0.05) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(114, 9, 183, 0.06) 0%, transparent 40%),
+        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .oscilloscope-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, rgba(0, 245, 212, 0.2), rgba(0, 187, 249, 0.2));
+      border: 1.5px solid var(--cyan);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 15px var(--cyan-glow);
+    }
+
+    .oscilloscope-icon svg {
+      width: 24px;
+      height: 24px;
+      stroke: var(--cyan);
+    }
+
+    .title-group h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-badge {
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: rgba(0, 245, 212, 0.12);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .title-group p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--cyan);
+      background: rgba(0, 245, 212, 0.06);
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(0, 245, 212, 0.25);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background-color: var(--cyan);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--cyan);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.9); opacity: 0.8; box-shadow: 0 0 4px var(--cyan); }
+      50% { transform: scale(1.3); opacity: 1; box-shadow: 0 0 12px var(--cyan); }
+      100% { transform: scale(0.9); opacity: 0.8; box-shadow: 0 0 4px var(--cyan); }
+    }
+
+    /* Console Panel */
+    .console-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      position: relative;
+    }
+
+    .console-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .input-row input {
+      flex: 1;
+      background: rgba(4, 8, 15, 0.8);
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 14px 18px;
+      font-size: 1.05rem;
+      color: #fff;
+      font-family: var(--font-sans);
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    .input-row input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px var(--cyan-glow);
+    }
+
+    .scan-btn {
+      background: linear-gradient(135deg, #00f5d4, #00bbf9);
+      color: #070b13;
+      border: none;
+      border-radius: 8px;
+      padding: 0 28px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.2s ease;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .scan-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px var(--cyan-glow);
+    }
+
+    .scan-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Preset Chips */
+    .presets-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .presets-label {
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .chip {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip:hover {
+      background: rgba(0, 245, 212, 0.1);
+      color: var(--cyan);
+      border-color: rgba(0, 245, 212, 0.4);
+    }
+
+    .chip.chip-repeat {
+      border-left: 2px solid var(--cyan);
+    }
+
+    .chip.chip-norepeat {
+      border-left: 2px solid var(--amber);
+    }
+
+    /* Token Tape */
+    .tape-container {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .tape-title {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .token-tape {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tok-pill {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.2s;
+    }
+
+    .tok-idx {
+      font-size: 0.65rem;
+      color: #6c757d;
+    }
+
+    .tok-pill.s1-tok {
+      background: rgba(0, 245, 212, 0.15);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      font-weight: 600;
+      box-shadow: 0 0 10px rgba(0, 245, 212, 0.2);
+    }
+
+    .tok-pill.s2-tok {
+      background: rgba(247, 37, 133, 0.15);
+      border-color: var(--magenta);
+      color: #ff70a6;
+      font-weight: 600;
+      box-shadow: 0 0 10px rgba(247, 37, 133, 0.2);
+    }
+
+    .tok-pill.query-tok {
+      background: rgba(255, 159, 28, 0.15);
+      border-color: var(--amber);
+      color: var(--amber);
+      font-weight: 600;
+    }
+
+    /* Circuit Grid: 3 Stages */
+    .circuit-grid {
+      display: grid;
+      grid-template-columns: 1fr 40px 1fr 40px 1.2fr;
+      align-items: stretch;
+      gap: 0;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 1024px) {
+      .circuit-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      .circuit-connector {
+        transform: rotate(90deg);
+        height: 30px !important;
+      }
+    }
+
+    .stage-card {
+      background: var(--bg-card);
+      border: 1.5px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .stage-card.active-stage {
+      border-color: var(--cyan);
+      box-shadow: 0 8px 32px var(--cyan-glow);
+    }
+
+    .stage-card.active-inhibit {
+      border-color: var(--amber);
+      box-shadow: 0 8px 32px var(--amber-glow);
+    }
+
+    .stage-card.dormant-stage {
+      opacity: 0.55;
+      filter: grayscale(40%);
+    }
+
+    .stage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+
+    .stage-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stage-num {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+    }
+
+    .stage-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .head-badge {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .head-badge.cyan {
+      background: rgba(0, 245, 212, 0.15);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .head-badge.amber {
+      background: rgba(255, 159, 28, 0.15);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .head-badge.purple {
+      background: rgba(114, 9, 183, 0.25);
+      border-color: #9d4edd;
+      color: #c77dff;
+    }
+
+    /* Metrics Hero */
+    .metric-hero {
+      text-align: center;
+      padding: 16px 0;
+      margin: 8px 0 16px 0;
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -1px;
+    }
+
+    .metric-value.cyan { color: var(--cyan); text-shadow: 0 0 15px var(--cyan-glow); }
+    .metric-value.amber { color: var(--amber); text-shadow: 0 0 15px var(--amber-glow); }
+
+    .metric-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+      letter-spacing: 0.8px;
+      margin-top: 4px;
+    }
+
+    /* Gauge Bar */
+    .gauge-wrapper {
+      margin-bottom: 16px;
+    }
+
+    .gauge-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .gauge-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 4px;
+      transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .gauge-fill.cyan {
+      background: linear-gradient(90deg, #00bbf9, #00f5d4);
+      box-shadow: 0 0 10px var(--cyan);
+    }
+
+    .gauge-fill.amber {
+      background: linear-gradient(90deg, #f72585, #ff9f1c);
+      box-shadow: 0 0 10px var(--amber);
+    }
+
+    /* Sub-metrics List */
+    .sub-metrics {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.82rem;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .sub-metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sub-metric-label {
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sub-metric-val {
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+
+    /* Connectors */
+    .circuit-connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .connector-beam {
+      width: 100%;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.12);
+      position: relative;
+    }
+
+    .connector-arrow {
+      width: 8px;
+      height: 8px;
+      border-top: 2px solid var(--text-muted);
+      border-right: 2px solid var(--text-muted);
+      transform: rotate(45deg);
+      position: absolute;
+      right: 4px;
+      top: -3px;
+    }
+
+    .circuit-connector.active .connector-beam {
+      background: linear-gradient(90deg, var(--cyan), var(--amber));
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    .circuit-connector.active .connector-arrow {
+      border-color: var(--amber);
+    }
+
+    /* Stage 3 Predictions List */
+    .predictions-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .pred-row {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: all 0.2s;
+    }
+
+    .pred-row.top-pred {
+      background: rgba(0, 245, 212, 0.08);
+      border-color: rgba(0, 245, 212, 0.35);
+    }
+
+    .pred-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+    }
+
+    .pred-token {
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pred-row.top-pred .pred-token {
+      color: var(--cyan);
+    }
+
+    .pred-prob {
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .pred-row.top-pred .pred-prob {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .pred-bar-track {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .pred-bar-fill {
+      height: 100%;
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 2px;
+      transition: width 0.6s ease;
+    }
+
+    .pred-row.top-pred .pred-bar-fill {
+      background: linear-gradient(90deg, #00f5d4, #00bbf9);
+      box-shadow: 0 0 6px var(--cyan);
+    }
+
+    /* Notification Banner */
+    .notice-banner {
+      display: none;
+      padding: 14px 18px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .notice-banner.active {
+      display: flex;
+    }
+
+    .notice-banner.notice-norepeat {
+      background: rgba(255, 159, 28, 0.1);
+      border: 1px solid rgba(255, 159, 28, 0.3);
+      color: var(--amber);
+    }
+
+    .notice-banner.notice-repeat {
+      background: rgba(0, 245, 212, 0.1);
+      border: 1px solid rgba(0, 245, 212, 0.3);
+      color: var(--cyan);
+    }
+
+    /* Advanced Tabs & Two-Column Grid */
+    .advanced-section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 900px) {
+      .advanced-section {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .panel-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Steering Controls */
+    .steering-slider-row {
+      margin-bottom: 18px;
+    }
+
+    .slider-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      margin-bottom: 8px;
+    }
+
+    .slider-title {
+      color: var(--text-muted);
+    }
+
+    .slider-val {
+      font-weight: 700;
+      color: var(--amber);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--amber);
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--amber-glow);
+      transition: transform 0.1s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    .steer-presets {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .steer-btn {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .steer-btn:hover, .steer-btn.active {
+      background: rgba(255, 159, 28, 0.15);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .steer-summary-badge {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: #ffbe0b;
+      margin-bottom: 14px;
+    }
+
+    /* 2D Heatmap Matrix */
+    .matrix-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .matrix-tab-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .matrix-tab-btn.active {
+      background: rgba(0, 245, 212, 0.15);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    .matrix-scroll-wrapper {
+      max-height: 280px;
+      overflow: auto;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      background: #04080f;
+    }
+
+    .heatmap-table {
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      width: 100%;
+    }
+
+    .heatmap-table th, .heatmap-table td {
+      padding: 5px 6px;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      white-space: nowrap;
+    }
+
+    .heatmap-table th {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+
+    .heatmap-table th:first-child {
+      left: 0;
+      z-index: 3;
+    }
+
+    .heatmap-table td:first-child {
+      position: sticky;
+      left: 0;
+      background: #08101e;
+      color: var(--text-muted);
+      font-weight: 600;
+      z-index: 1;
+    }
+
+    .heatmap-cell {
+      cursor: crosshair;
+      transition: transform 0.1s;
+    }
+
+    .heatmap-cell:hover {
+      outline: 1.5px solid #fff;
+      transform: scale(1.15);
+      z-index: 10;
+    }
+
+    /* Path Patching Schematic */
+    .wiring-schematic {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .wire-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .wire-node {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-weight: 700;
+    }
+
+    .wire-arrow {
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .channel-tag {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .channel-tag.val { background: rgba(247, 37, 133, 0.2); color: #ff70a6; border: 1px solid #f72585; }
+    .channel-tag.query { background: rgba(255, 159, 28, 0.2); color: #ffbe0b; border: 1px solid #ff9f1c; }
+
+    /* Loader Overlay */
+    .loader-overlay {
+      display: none;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(7, 11, 19, 0.85);
+      backdrop-filter: blur(4px);
+      border-radius: 14px;
+      z-index: 50;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .loader-overlay.active {
+      display: flex;
+    }
+
+    .wave-bars {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      height: 36px;
+    }
+
+    .wave-bar {
+      width: 4px;
+      height: 100%;
+      background: var(--cyan);
+      border-radius: 2px;
+      animation: wave 1s ease-in-out infinite;
+    }
+
+    .wave-bar:nth-child(1) { animation-delay: 0.0s; }
+    .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.4s; }
+
+    @keyframes wave {
+      0%, 100% { transform: scaleY(0.25); }
+      50% { transform: scaleY(1.0); }
+    }
+
+    .loader-text {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--cyan);
+    }
+
+    /* Footer & JSON Drawer */
+    .footer-tools {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .toggle-json-btn {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      transition: all 0.2s;
+    }
+
+    .toggle-json-btn:hover {
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .json-viewer {
+      display: none;
+      background: #04080f;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 16px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: #a8dadc;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .json-viewer.active {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <div class="oscilloscope-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+        </div>
+        <div class="title-group">
+          <h1>GPT-2 Circuit Oscilloscope &amp; Steering Console <span class="status-badge">124M Parameters</span></h1>
+          <p>Real-time mechanistic inspection &amp; causal intervention: L5H5 Detect &rarr; L8H6 Inhibit &rarr; Output Logits</p>
+        </div>
+      </div>
+      <div class="live-badge">
+        <div class="pulse-dot"></div>
+        <span>LIVE CPU ENGINE</span>
+      </div>
+    </header>
+
+    <!-- Console Panel -->
+    <section class="console-panel" id="consolePanel">
+      <div class="loader-overlay" id="loaderOverlay">
+        <div class="wave-bars">
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+        </div>
+        <div class="loader-text" id="loaderText">FORWARD PASS &amp; CAUSAL ABLATION RUNNING...</div>
+      </div>
+
+      <div class="console-header">
+        <span>Prompt Sequence Input</span>
+        <span id="timingBadge">Idle</span>
+      </div>
+
+      <div class="input-row">
+        <input 
+          type="text" 
+          id="sentenceInput" 
+          placeholder="Type any sentence (e.g. 'When John and Mary went to the store, John gave a drink to')"
+          value="When John and Mary went to the store, John gave a drink to"
+          autocomplete="off"
+        >
+        <button class="scan-btn" id="scanBtn" onclick="runAnalysis()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          Scan Circuit
+        </button>
+      </div>
+
+      <div class="presets-row">
+        <span class="presets-label">Test Presets:</span>
+        <button class="chip chip-repeat" onclick="setPreset('When John and Mary went to the store, John gave a drink to')">Names (IOI): John &amp; Mary</button>
+        <button class="chip chip-repeat" onclick="setPreset('The cat chased the cat')">Simple Repeat: cat ... cat</button>
+        <button class="chip chip-repeat" onclick="setPreset('I bought a dog and a cat. I already have the dog, so I will keep the')">Objects: dog &amp; cat</button>
+        <button class="chip chip-norepeat" onclick="setPreset('I walked to the store today')">Negative Control: No repeat</button>
+        <button class="chip chip-norepeat" onclick="setPreset('The quick brown fox jumps over the lazy dog')">Negative Control: Fox &amp; Dog</button>
+      </div>
+
+      <!-- Token Tape -->
+      <div class="tape-container" id="tapeContainer" style="display: none;">
+        <div class="tape-title">
+          <span>Token Stream Decomposition</span>
+          <span id="seqLenLabel">0 tokens</span>
+        </div>
+        <div class="token-tape" id="tokenTape"></div>
+      </div>
+    </section>
+
+    <!-- Notification Banner -->
+    <div class="notice-banner" id="noticeBanner">
+      <span id="noticeIcon">⚡</span>
+      <span id="noticeText"></span>
+    </div>
+
+    <!-- 3-Stage Circuit Grid -->
+    <div class="circuit-grid">
+      <!-- Stage 1: Detect (L5H5) -->
+      <div class="stage-card" id="stage1Card">
+        <div>
+          <div class="stage-header">
+            <div class="stage-meta">
+              <span class="stage-num">Stage 01</span>
+              <h2 class="stage-name">Duplicate Detect</h2>
+            </div>
+            <span class="head-badge cyan">L5H5</span>
+          </div>
+
+          <div class="metric-hero">
+            <div class="metric-value cyan" id="l5h5AttnVal">—</div>
+            <div class="metric-label">Attention Weight (S2 &rarr; S1)</div>
+          </div>
+
+          <div class="gauge-wrapper">
+            <div class="gauge-track">
+              <div class="gauge-fill cyan" id="l5h5Gauge"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-metrics">
+          <div class="sub-metric-row">
+            <span class="sub-metric-label">Target Token</span>
+            <span class="sub-metric-val" id="repTokenVal" style="color: var(--cyan);">—</span>
+          </div>
+          <div class="sub-metric-row">
+            <span class="sub-metric-label">Positions (S1 &rarr; S2)</span>
+            <span class="sub-metric-val" id="positionsVal">—</span>
+          </div>
+          <div class="sub-metric-row">
+            <span class="sub-metric-label">L5H5 Ablation &Delta;</span>
+            <span class="sub-metric-val" id="l5h5AblationVal">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Connector 1 -> 2 -->
+      <div class="circuit-connector" id="connector1">
+        <div class="connector-beam">
+          <div class="connector-arrow"></div>
+        </div>
+      </div>
+
+      <!-- Stage 2: Inhibit (L8H6) -->
+      <div class="stage-card" id="stage2Card">
+        <div>
+          <div class="stage-header">
+            <div class="stage-meta">
+              <span class="stage-num">Stage 02</span>
+              <h2 class="stage-name">Suppression / Inhibit</h2>
+            </div>
+            <span class="head-badge amber">L8H6</span>
+          </div>
+
+          <div class="metric-hero">
+            <div class="metric-value amber" id="l8h6AttnVal">—</div>
+            <div class="metric-label">Inhibition Attn (Final &rarr; S2)</div>
+          </div>
+
+          <div class="gauge-wrapper">
+            <div class="gauge-track">
+              <div class="gauge-fill amber" id="l8h6Gauge"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-metrics">
+          <div class="sub-metric-row">
+            <span class="sub-metric-label">Inhibited Entity</span>
+            <span class="sub-metric-val" id="inhibitTokenVal" style="color: var(--amber);">—</span>
+          </div>
+          <div class="sub-metric-row">
+            <span class="sub-metric-label">Query Origin</span>
+            <span class="sub-metric-val" id="queryPosVal">Final Token</span>
+          </div>
+          <div class="sub-metric-row">
+            <span class="sub-metric-label">L8H6 Ablation &Delta;</span>
+            <span class="sub-metric-val" id="l8h6AblationVal">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Connector 2 -> 3 -->
+      <div class="circuit-connector" id="connector2">
+        <div class="connector-beam">
+          <div class="connector-arrow"></div>
+        </div>
+      </div>
+
+      <!-- Stage 3: Predicted Next Word -->
+      <div class="stage-card" id="stage3Card">
+        <div>
+          <div class="stage-header">
+            <div class="stage-meta">
+              <span class="stage-num">Stage 03</span>
+              <h2 class="stage-name">Output Prediction</h2>
+            </div>
+            <span class="head-badge purple">Unembed</span>
+          </div>
+
+          <div class="predictions-list" id="predictionsList">
+            <div class="pred-row top-pred">
+              <div class="pred-header">
+                <span class="pred-token">Waiting for scan...</span>
+                <span class="pred-prob">—</span>
+              </div>
+              <div class="pred-bar-track">
+                <div class="pred-bar-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-metrics" style="margin-top: 14px;">
+          <div class="sub-metric-row">
+            <span class="sub-metric-label">Top Candidate</span>
+            <span class="sub-metric-val" id="topCandidateVal" style="color: var(--cyan); font-weight: 700;">—</span>
+          </div>
+          <div class="sub-metric-row">
+            <span class="sub-metric-label">Mechanism Status</span>
+            <span class="sub-metric-val" id="mechStatusVal">Ready</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Advanced Section: 2D Attention Matrix & Live Circuit Steering -->
+    <div class="advanced-section">
+      <!-- Panel 1: Interactive 2D Attention Heatmap -->
+      <div class="panel-box">
+        <div class="panel-header">
+          <span class="panel-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="3" y1="9" x2="21" y2="9"></line>
+              <line x1="3" y1="15" x2="21" y2="15"></line>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
+              <line x1="15" y1="3" x2="15" y2="21"></line>
+            </svg>
+            2D Token-by-Token Attention Matrix
+          </span>
+          <span class="head-badge cyan" id="activeMatrixBadge">L8H6 (Inhibit)</span>
+        </div>
+
+        <div class="matrix-tabs">
+          <button class="matrix-tab-btn" id="btnMatL5" onclick="switchMatrix('l5h5')">Layer 5 Head 5 (Detect)</button>
+          <button class="matrix-tab-btn active" id="btnMatL8" onclick="switchMatrix('l8h6')">Layer 8 Head 6 (Inhibit)</button>
+        </div>
+
+        <div class="matrix-scroll-wrapper">
+          <table class="heatmap-table" id="heatmapTable">
+            <tbody>
+              <tr><td>Waiting for analysis...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top: 8px; font-size: 0.72rem; color: var(--text-muted); font-family: var(--font-mono);">
+          Rows = Query Tokens (Looking from) | Columns = Key Tokens (Looking at) | Hover over cell to view exact %
+        </div>
+      </div>
+
+      <!-- Panel 2: Live Circuit Steering Console & Path Wiring -->
+      <div class="panel-box">
+        <div class="panel-header">
+          <span class="panel-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            Live Circuit Steering &amp; Path Wiring
+          </span>
+          <span class="head-badge amber">Causal Intervention</span>
+        </div>
+
+        <div class="steer-summary-badge" id="steerModeDesc">
+          Normal Baseline (1.0x Inhibition)
+        </div>
+
+        <!-- Steering Sliders -->
+        <div class="steering-slider-row">
+          <div class="slider-labels">
+            <span class="slider-title">L8H6 Suppression Strength:</span>
+            <span class="slider-val" id="l8SliderVal">1.0x</span>
+          </div>
+          <input type="range" id="l8Slider" min="0.0" max="2.5" step="0.1" value="1.0" oninput="onSteerInput()">
+        </div>
+
+        <div class="steer-presets">
+          <button class="steer-btn active" id="btnPresetNorm" onclick="applySteerPreset(1.0)">Normal (1.0x)</button>
+          <button class="steer-btn" id="btnPresetAmnesia" onclick="applySteerPreset(0.0)">Amnesia Mode (0.0x)</button>
+          <button class="steer-btn" id="btnPresetHyper" onclick="applySteerPreset(2.0)">Hyper-Inhibit (2.0x)</button>
+        </div>
+
+        <!-- Path Patching Schematic -->
+        <div class="wiring-schematic">
+          <div style="font-weight: 700; color: #fff; margin-bottom: 2px;">Physical Channel Wiring (From Path Patching):</div>
+          <div class="wire-row">
+            <span class="wire-node" style="color: var(--cyan);">L5H5 Detect</span>
+            <span class="wire-arrow">
+              &rarr; writes into residual &rarr;
+              <span class="channel-tag val">Value Channel (+27.5%)</span>
+              &rarr;
+            </span>
+            <span class="wire-node" style="color: var(--amber);">L8H6 Inhibit</span>
+          </div>
+          <div class="wire-row">
+            <span class="wire-node" style="color: var(--amber);">L8H6 Inhibit</span>
+            <span class="wire-arrow">
+              &rarr; redirects search &rarr;
+              <span class="channel-tag query">Query Channel (+23.9%)</span>
+              &rarr;
+            </span>
+            <span class="wire-node" style="color: #c77dff;">L9H9 Mover</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer Tools & Raw JSON -->
+    <div class="footer-tools">
+      <span>GPT-2 Small Mechanistic Interpretability Live Environment</span>
+      <button class="toggle-json-btn" onclick="toggleJson()">Inspect Raw JSON Response</button>
+    </div>
+    <pre class="json-viewer" id="jsonViewer">{}</pre>
+  </div>
+
+  <script>
+    let currentData = null;
+    let currentMatrixMode = 'l8h6';
+    let steerDebounceTimer = null;
+
+    function setPreset(text) {
+      document.getElementById('sentenceInput').value = text;
+      runAnalysis();
+    }
+
+    function toggleJson() {
+      const viewer = document.getElementById('jsonViewer');
+      viewer.classList.toggle('active');
+    }
+
+    function switchMatrix(mode) {
+      currentMatrixMode = mode;
+      document.getElementById('btnMatL5').classList.toggle('active', mode === 'l5h5');
+      document.getElementById('btnMatL8').classList.toggle('active', mode === 'l8h6');
+      document.getElementById('activeMatrixBadge').textContent = mode === 'l5h5' ? 'L5H5 (Detect)' : 'L8H6 (Inhibit)';
+      document.getElementById('activeMatrixBadge').className = 'head-badge ' + (mode === 'l5h5' ? 'cyan' : 'amber');
+      renderHeatmap();
+    }
+
+    async function runAnalysis() {
+      const input = document.getElementById('sentenceInput');
+      const sentence = input.value.trim();
+      if (!sentence) return;
+
+      const loader = document.getElementById('loaderOverlay');
+      const scanBtn = document.getElementById('scanBtn');
+      const timingBadge = document.getElementById('timingBadge');
+
+      loader.classList.add('active');
+      scanBtn.disabled = true;
+      const startTime = performance.now();
+      timingBadge.textContent = 'Computing live forward passes...';
+
+      try {
+        const response = await fetch('/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sentence: sentence })
+        });
+
+        const data = await response.json();
+        const duration = ((performance.now() - startTime) / 1000).toFixed(2);
+        timingBadge.textContent = `Completed in ${duration}s`;
+        currentData = data;
+        document.getElementById('jsonViewer').textContent = JSON.stringify(data, null, 2);
+
+        renderResults(data);
+        renderHeatmap();
+      } catch (err) {
+        console.error("Analysis error:", err);
+        timingBadge.textContent = 'Error during computation';
+      } finally {
+        loader.classList.remove('active');
+        scanBtn.disabled = false;
+      }
+    }
+
+    function onSteerInput() {
+      const val = parseFloat(document.getElementById('l8Slider').value);
+      document.getElementById('l8SliderVal').textContent = `${val.toFixed(1)}x`;
+      
+      document.getElementById('btnPresetNorm').classList.toggle('active', val === 1.0);
+      document.getElementById('btnPresetAmnesia').classList.toggle('active', val === 0.0);
+      document.getElementById('btnPresetHyper').classList.toggle('active', val === 2.0);
+
+      clearTimeout(steerDebounceTimer);
+      steerDebounceTimer = setTimeout(() => {
+        executeSteer(val);
+      }, 150);
+    }
+
+    function applySteerPreset(val) {
+      document.getElementById('l8Slider').value = val;
+      onSteerInput();
+    }
+
+    async function executeSteer(l8Scale) {
+      const sentence = document.getElementById('sentenceInput').value.trim();
+      if (!sentence) return;
+
+      try {
+        const resp = await fetch('/steer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sentence: sentence, l8h6_scale: l8Scale, l5h5_scale: 1.0 })
+        });
+        const steerData = await resp.json();
+        document.getElementById('steerModeDesc').textContent = steerData.mode_desc;
+
+        // Update Stage 3 Predictions with steered output
+        renderPredictionsList(steerData.steered_predictions);
+        document.getElementById('topCandidateVal').textContent = `"${steerData.steered_top_token.trim()}" (${steerData.steered_predictions[0].prob.toFixed(1)}%)`;
+      } catch (e) {
+        console.error("Steering error:", e);
+      }
+    }
+
+    function renderResults(data) {
+      if (data.error) {
+        alert(data.error);
+        return;
+      }
+
+      // 1. Render Token Tape
+      const tapeContainer = document.getElementById('tapeContainer');
+      const tokenTape = document.getElementById('tokenTape');
+      const seqLenLabel = document.getElementById('seqLenLabel');
+      tapeContainer.style.display = 'block';
+      seqLenLabel.textContent = `${data.tokens.length} tokens`;
+      tokenTape.innerHTML = '';
+
+      data.tokens.forEach((tok, idx) => {
+        const pill = document.createElement('div');
+        pill.className = 'tok-pill';
+        
+        let roleBadge = '';
+        if (idx === data.s1_pos) {
+          pill.classList.add('s1-tok');
+          roleBadge = ' <span style="font-size:0.6rem; opacity:0.8;">[S1]</span>';
+        } else if (idx === data.s2_pos) {
+          pill.classList.add('s2-tok');
+          roleBadge = ' <span style="font-size:0.6rem; opacity:0.8;">[S2]</span>';
+        } else if (idx === data.tokens.length - 1) {
+          pill.classList.add('query-tok');
+          roleBadge = ' <span style="font-size:0.6rem; opacity:0.8;">[End]</span>';
+        }
+
+        const cleanStr = tok.replace(/ /g, '␣');
+        pill.innerHTML = `<span class="tok-idx">${idx}</span><span>${escapeHtml(cleanStr)}</span>${roleBadge}`;
+        tokenTape.appendChild(pill);
+      });
+
+      // 2. Banner & Stage Cards
+      const banner = document.getElementById('noticeBanner');
+      const noticeText = document.getElementById('noticeText');
+      const stage1 = document.getElementById('stage1Card');
+      const stage2 = document.getElementById('stage2Card');
+      const conn1 = document.getElementById('connector1');
+      const conn2 = document.getElementById('connector2');
+
+      if (data.no_repeat_detected) {
+        banner.className = 'notice-banner active notice-norepeat';
+        noticeText.textContent = 'No repeated token found in this sentence — detector circuit (L5H5 / L8H6) remains dormant. Displaying standard language model completions.';
+        
+        stage1.className = 'stage-card dormant-stage';
+        stage2.className = 'stage-card dormant-stage';
+        conn1.className = 'circuit-connector';
+        conn2.className = 'circuit-connector';
+
+        document.getElementById('l5h5AttnVal').textContent = '0.0%';
+        document.getElementById('l5h5Gauge').style.width = '0%';
+        document.getElementById('repTokenVal').textContent = 'None';
+        document.getElementById('positionsVal').textContent = '—';
+        document.getElementById('l5h5AblationVal').textContent = 'N/A';
+
+        document.getElementById('l8h6AttnVal').textContent = '0.0%';
+        document.getElementById('l8h6Gauge').style.width = '0%';
+        document.getElementById('inhibitTokenVal').textContent = 'None';
+        document.getElementById('l8h6AblationVal').textContent = 'N/A';
+        document.getElementById('mechStatusVal').textContent = 'Dormant (No Duplicates)';
+      } else {
+        banner.className = 'notice-banner active notice-repeat';
+        noticeText.innerHTML = `Duplicate token detected: <strong>"${escapeHtml(data.repeated_token_str.trim())}"</strong> at position ${data.s1_pos} &rarr; ${data.s2_pos}. Circuit energized!`;
+
+        stage1.className = 'stage-card active-stage';
+        stage2.className = 'stage-card active-inhibit';
+        conn1.className = 'circuit-connector active';
+        conn2.className = 'circuit-connector active';
+
+        // Stage 1: L5H5
+        const l5Pct = (data.l5h5_attn * 100).toFixed(1);
+        document.getElementById('l5h5AttnVal').textContent = `${l5Pct}%`;
+        document.getElementById('l5h5Gauge').style.width = `${Math.min(100, Math.max(2, l5Pct))}%`;
+        document.getElementById('repTokenVal').textContent = `"${data.repeated_token_str.trim()}"`;
+        document.getElementById('positionsVal').textContent = `Pos ${data.s1_pos} &rarr; Pos ${data.s2_pos}`;
+        
+        const l5Abl = data.l5h5_ablation_drop;
+        const l5DropSign = l5Abl >= 0 ? `+${l5Abl}` : `${l5Abl}`;
+        document.getElementById('l5h5AblationVal').textContent = `${l5DropSign} logits`;
+
+        // Stage 2: L8H6
+        const l8Pct = (data.l8h6_attn * 100).toFixed(1);
+        document.getElementById('l8h6AttnVal').textContent = `${l8Pct}%`;
+        document.getElementById('l8h6Gauge').style.width = `${Math.min(100, Math.max(2, l8Pct))}%`;
+        document.getElementById('inhibitTokenVal').textContent = `"${data.repeated_token_str.trim()}" (Pos ${data.s2_pos})`;
+        
+        const l8Abl = data.l8h6_ablation_drop;
+        const l8DropSign = l8Abl >= 0 ? `+${l8Abl}` : `${l8Abl}`;
+        document.getElementById('l8h6AblationVal').textContent = `${l8DropSign} logits`;
+
+        document.getElementById('mechStatusVal').textContent = 'Circuit Active (Inhibiting S2)';
+      }
+
+      // Stage 3: Top Predictions List
+      renderPredictionsList(data.top_predictions);
+      document.getElementById('topCandidateVal').textContent = `"${data.top_predictions[0].token.trim()}" (${data.top_predictions[0].prob.toFixed(1)}%)`;
+    }
+
+    function renderPredictionsList(predictions) {
+      const predList = document.getElementById('predictionsList');
+      predList.innerHTML = '';
+
+      predictions.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'pred-row' + (idx === 0 ? ' top-pred' : '');
+        
+        const cleanTok = item.token.replace(/ /g, '␣');
+        row.innerHTML = `
+          <div class="pred-header">
+            <span class="pred-token">#${idx + 1} "${escapeHtml(cleanTok)}"</span>
+            <span class="pred-prob">${item.prob.toFixed(1)}% <span style="font-size:0.65rem; color:#6c757d;">(${item.logit.toFixed(1)})</span></span>
+          </div>
+          <div class="pred-bar-track">
+            <div class="pred-bar-fill" style="width: ${Math.min(100, Math.max(1, item.prob))}%;"></div>
+          </div>
+        `;
+        predList.appendChild(row);
+      });
+    }
+
+    function renderHeatmap() {
+      if (!currentData || !currentData.tokens) return;
+
+      const matrix = currentMatrixMode === 'l5h5' ? currentData.l5h5_matrix : currentData.l8h6_matrix;
+      const tokens = currentData.tokens;
+      const table = document.getElementById('heatmapTable');
+      if (!matrix) return;
+
+      const isCyan = currentMatrixMode === 'l5h5';
+      let html = '<thead><tr><th>Q \\ K</th>';
+      tokens.forEach((t, j) => {
+        const cleanT = t.replace(/ /g, '␣');
+        html += `<th>${j}:${escapeHtml(cleanT)}</th>`;
+      });
+      html += '</tr></thead><tbody>';
+
+      for (let i = 0; i < matrix.length; i++) {
+        const cleanRowT = tokens[i].replace(/ /g, '␣');
+        html += `<tr><td>${i}:${escapeHtml(cleanRowT)}</td>`;
+        for (let j = 0; j < matrix[i].length; j++) {
+          const val = matrix[i][j];
+          const pct = (val * 100).toFixed(1);
+          
+          // Color calculation
+          let bg = '';
+          if (isCyan) {
+            bg = `rgba(0, 245, 212, ${Math.min(0.95, val * 1.2)})`;
+          } else {
+            bg = `rgba(255, 159, 28, ${Math.min(0.95, val * 1.2)})`;
+          }
+
+          const textColor = val > 0.45 ? '#000' : '#fff';
+          html += `<td class="heatmap-cell" style="background:${bg}; color:${textColor};" title="Q[${i}: ${escapeHtml(cleanRowT)}] &rarr; K[${j}: ${escapeHtml(tokens[j])}]: ${pct}%">${val > 0.05 ? pct : ''}</td>`;
+        }
+        html += '</tr>';
+      }
+      html += '</tbody>';
+      table.innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    // Auto-run on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      runAnalysis();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# GPT-2 Circuit Lab — Reverse-Engineering the IOI Circuit in GPT-2-Small
+
+> Mechanistic interpretability research suite and live Flask + TransformerLens activation steering console studying the L5H5 -> L8H6 -> L9H9 Indirect Object Identification (IOI) circuit in GPT-2-Small.
+
+- Live Showcase & Interactive Plotly Dashboard: https://tejapriyan-gpt2-circuit-lab.vercel.app/
+- Repository: https://github.com/TejaPriyan/gpt2-circuit-lab
+- Author: Teja Priyan (https://github.com/TejaPriyan)
+
+## Key Findings
+- Duplicate Token Detector (`L5H5`) passes recurrence signal to Subject Inhibition Head (`L8H6`) predominantly through its Value channel (+27.5% recovery).
+- Subject Inhibition Head (`L8H6`) suppresses Name Mover (`L9H9`) via its Query channel (+23.9% recovery).
+- Live steering of `L8H6` from 0.0x to 2.0x shifts target token confidence from 32.40% to 63.18%.
