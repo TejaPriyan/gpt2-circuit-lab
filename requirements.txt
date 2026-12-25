@@ -1,6 +1,6 @@
-flask>=3.0.3,<4.0
-torch>=2.3.0
-transformer-lens>=2.0.0
-numpy>=1.26.0
-matplotlib>=3.9.0
-plotly>=5.22.0
+flask>=3.1.3,<4.0
+torch>=2.16.0
+transformer-lens>=4.5.0
+numpy>=2.5.5
+matplotlib>=3.11.2
+plotly>=7.2.0
